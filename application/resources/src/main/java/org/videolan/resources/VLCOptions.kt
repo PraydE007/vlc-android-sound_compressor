@@ -42,6 +42,8 @@ import org.videolan.tools.KEY_AUDIO_REPLAY_GAIN_PREAMP
 import org.videolan.tools.KEY_CASTING_AUDIO_ONLY
 import org.videolan.tools.KEY_CASTING_PASSTHROUGH
 import org.videolan.tools.KEY_CASTING_QUALITY
+import org.videolan.tools.KEY_COMPRESSOR_ENABLED
+import org.videolan.tools.KEY_COMPRESSOR_STRENGTH
 import org.videolan.tools.KEY_CUSTOM_LIBVLC_OPTIONS
 import org.videolan.tools.KEY_DEBLOCKING
 import org.videolan.tools.KEY_ENABLE_FRAME_SKIP
@@ -251,6 +253,8 @@ object VLCOptions {
     }
 
     fun getAout(pref: SharedPreferences): String? {
+        if (isCompressorEnabled(pref)) return "audiotrack"
+
         var aout = -1
         try {
             aout = Integer.parseInt(pref.getString(KEY_AOUT, "-1")!!)
@@ -262,6 +266,14 @@ object VLCOptions {
             aout = AOUT_OPENSLES
 
         return if (aout == AOUT_OPENSLES) "opensles" else if (aout == AOUT_AUDIOTRACK) "audiotrack" else null /* aaudio is the default */
+    }
+
+    fun isCompressorEnabled(pref: SharedPreferences): Boolean {
+        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && pref.getBoolean(KEY_COMPRESSOR_ENABLED, false)
+    }
+
+    fun getCompressorStrength(pref: SharedPreferences): Int {
+        return pref.getInt(KEY_COMPRESSOR_STRENGTH, 50).coerceIn(0, 100)
     }
 
     private fun getDeblocking(deblocking: Int): Int {

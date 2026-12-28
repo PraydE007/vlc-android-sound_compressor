@@ -154,6 +154,14 @@
     <string name="video">Video</string>
     <string name="bookmarks">Bookmarks</string>
     <string name="equalizer">Equalizer</string>
+    <string name="audio_compressor">Sound compressor</string>
+    <string name="enable_audio_compressor">Enable compressor</string>
+    <string name="audio_compressor_summary">Levels loud music and effects so dialogue stays clear</string>
+    <string name="audio_compressor_strength">Leveling strength</string>
+    <string name="audio_compressor_percent">%d%%</string>
+    <string name="audio_compressor_light">Light</string>
+    <string name="audio_compressor_strong">Strong</string>
+    <string name="audio_compressor_unavailable">Sound compressor is not supported on this device</string>
     <string name="import_equalizer">Import equalizer</string>
     <string name="equalizer_exported">Equalizer(s) exported to %s</string>
     <string name="equalizer_copy_template">(copy%s)</string>

@@ -182,6 +182,7 @@ import org.videolan.vlc.media.PlayerController
 import org.videolan.vlc.media.PlaylistManager
 import org.videolan.vlc.media.PlaybackServiceCallback
 import org.videolan.vlc.util.AccessControl
+import org.videolan.vlc.util.AudioCompressor
 import org.videolan.vlc.util.FlagSet
 import org.videolan.vlc.util.LifecycleAwareScheduler
 import org.videolan.vlc.util.NetworkConnectionManager
@@ -216,6 +217,7 @@ class PlaybackService : MediaBrowserServiceCompat(), LifecycleOwner, CoroutineSc
     override suspend fun awaitMedialibraryStarted() = (this as Context).awaitMedialibraryStarted()
     override val coroutineContext = Dispatchers.IO + SupervisorJob()
     lateinit var scheduler: LifecycleAwareScheduler
+    private val audioCompressor by lazy(LazyThreadSafetyMode.NONE) { AudioCompressor() }
 
     private var position: Long = -1L
     private val dispatcher = ServiceLifecycleDispatcher(this)
@@ -334,6 +336,7 @@ class PlaybackService : MediaBrowserServiceCompat(), LifecycleOwner, CoroutineSc
         when (event.type) {
             MediaPlayer.Event.Playing -> {
                 if (BuildConfig.DEBUG) Log.i(TAG, "MediaPlayer.Event.Playing")
+                audioCompressor.reapplyIfNeeded(VLCOptions.audiotrackSessionId)
                 executeUpdate(true)
                 lastTime = getTime()
                 audioFocusHelper.changeAudioFocus(true)
@@ -803,6 +806,9 @@ class PlaybackService : MediaBrowserServiceCompat(), LifecycleOwner, CoroutineSc
         restartPlayer.observe(this, Observer { restartPlaylistManager() })
         headSetDetection.observe(this, Observer { detectHeadset(it) })
         equalizer.observe(this, Observer { setEqualizer(it) })
+        if (VLCOptions.isCompressorEnabled(settings)) {
+            audioCompressor.apply(VLCOptions.audiotrackSessionId, true, VLCOptions.getCompressorStrength(settings))
+        }
         serviceFlow.value = this
         mediaBrowserCompat = MediaBrowserInstance.getInstance(this)
         PlaylistManager.playingState.value = true
@@ -929,6 +935,7 @@ class PlaybackService : MediaBrowserServiceCompat(), LifecycleOwner, CoroutineSc
         stop(systemExit = true)
 
         unregisterReceiver(receiver)
+        audioCompressor.release()
         playlistManager.onServiceDestroyed()
     }
 
@@ -967,6 +974,8 @@ class PlaybackService : MediaBrowserServiceCompat(), LifecycleOwner, CoroutineSc
     private fun sendStartSessionIdIntent() {
         val sessionId = VLCOptions.audiotrackSessionId
         if (sessionId == 0) return
+
+        audioCompressor.reapplyIfNeeded(sessionId)
 
         val intent = Intent(AudioEffect.ACTION_OPEN_AUDIO_EFFECT_CONTROL_SESSION)
         intent.putExtra(AudioEffect.EXTRA_AUDIO_SESSION, sessionId)
@@ -1897,6 +1906,15 @@ class PlaybackService : MediaBrowserServiceCompat(), LifecycleOwner, CoroutineSc
 
     @MainThread
     fun setEqualizer(equalizer: MediaPlayer.Equalizer?) = playlistManager.player.setEqualizer(equalizer)
+
+    @MainThread
+    fun setCompressor(enabled: Boolean, strength: Int): Boolean {
+        val applied = audioCompressor.apply(VLCOptions.audiotrackSessionId, enabled, strength)
+        if (enabled && applied) {
+            playlistManager.player.ensureAudioOutput("audiotrack")
+        }
+        return applied
+    }
 
     @MainThread
     fun setVideoScale(scale: Float) = playlistManager.player.setVideoScale(scale)

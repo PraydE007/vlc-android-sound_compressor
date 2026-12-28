@@ -3,6 +3,7 @@ package org.videolan.vlc.gui.helpers
 import android.annotation.SuppressLint
 import android.content.DialogInterface
 import android.content.Intent
+import android.os.Build
 import android.support.v4.media.session.PlaybackStateCompat
 import android.view.Gravity
 import android.view.LayoutInflater
@@ -33,6 +34,7 @@ import org.videolan.vlc.databinding.PlayerOptionItemBinding
 import org.videolan.vlc.gui.AudioPlayerContainerActivity
 import org.videolan.vlc.gui.BaseActivity
 import org.videolan.vlc.gui.DiffUtilAdapter
+import org.videolan.vlc.gui.dialogs.AudioCompressorDialog
 import org.videolan.vlc.gui.dialogs.AudioControlsSettingsDialog
 import org.videolan.vlc.gui.dialogs.EqualizerFragmentDialog
 import org.videolan.vlc.gui.dialogs.JumpToTimeDialog
@@ -79,6 +81,7 @@ private const val ID_AUDIO_CONTROL_SETTING = 20L
 private const val ID_SAFE_MODE_LOCK = 21L
 private const val ID_SAFE_MODE_UNLOCK = 22L
 private const val ID_SHARE = 23L
+private const val ID_COMPRESSOR = 24L
 @SuppressLint("ShowToast")
 class PlayerOptionsDelegate(val activity: FragmentActivity, val service: PlaybackService, private val showABReapeat:Boolean = true)  {
 
@@ -107,6 +110,8 @@ class PlayerOptionsDelegate(val activity: FragmentActivity, val service: Playbac
         if (!isChromecast) options.add(PlayerOption(ID_PLAYBACK_SPEED, R.drawable.ic_speed, res.getString(R.string.playback_speed)))
         options.add(PlayerOption(ID_JUMP_TO, R.drawable.ic_jumpto, res.getString(R.string.jump_to_time)))
         options.add(PlayerOption(ID_EQUALIZER, R.drawable.ic_equalizer, res.getString(R.string.equalizer)))
+        if (!isChromecast && !Settings.showTvUi && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P)
+            options.add(PlayerOption(ID_COMPRESSOR, R.drawable.ic_compressor, res.getString(R.string.audio_compressor)))
         if (video) {
             if (primary && !Settings.showTvUi && service.audioTracksCount > 0)
                 options.add(PlayerOption(ID_PLAY_AS_AUDIO, R.drawable.ic_playasaudio_on, res.getString(R.string.play_as_audio)))
@@ -330,6 +335,10 @@ class PlayerOptionsDelegate(val activity: FragmentActivity, val service: Playbac
             ID_EQUALIZER -> {
                 newFragment = EqualizerFragmentDialog.newInstance()
                 tag = "equalizer"
+            }
+            ID_COMPRESSOR -> {
+                newFragment = AudioCompressorDialog.newInstance()
+                tag = "audio_compressor"
             }
             ID_SAVE_PLAYLIST -> {
                 activity.addToPlaylist(service.media)

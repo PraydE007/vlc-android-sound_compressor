@@ -213,6 +213,10 @@ const val KEY_REMOTE_ACCESS_INFO = "remote_access_info"
 const val KEY_CURRENT_EQUALIZER_ID = "current_equalizer_id"
 const val KEY_EQUALIZER_ENABLED = "equalizer_enabled"
 
+//Audio Compressor
+const val KEY_COMPRESSOR_ENABLED = "audio_compressor_enabled"
+const val KEY_COMPRESSOR_STRENGTH = "audio_compressor_strength"
+
 
 //Tips
 

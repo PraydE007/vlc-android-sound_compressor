@@ -39,6 +39,10 @@ class PlayerController(val context: Context) : IVLCVout.Callback, MediaPlayer.Ev
 
     var mediaplayer = newMediaPlayer()
         private set
+    var currentAout: String? = null
+        private set
+    private var pendingSeekTimeMs: Long = -1L
+    private var pendingPauseAfterAoutSwitch: Boolean = false
     var switchToVideo = false
     var seekable = false
     var pausable = false
@@ -77,6 +81,8 @@ class PlayerController(val context: Context) : IVLCVout.Callback, MediaPlayer.Ev
 
     private var mediaplayerEventListener: MediaPlayerEventListener? = null
     internal suspend fun startPlayback(media: IMedia, listener: MediaPlayerEventListener, time: Long) {
+        pendingSeekTimeMs = -1L
+        pendingPauseAfterAoutSwitch = false
         mediaplayerEventListener = listener
         resetPlaybackState(time, media.duration)
         mediaplayer.setEventListener(null)
@@ -185,6 +191,34 @@ class PlayerController(val context: Context) : IVLCVout.Callback, MediaPlayer.Ev
 
     fun setEqualizer(equalizer: MediaPlayer.Equalizer?) = mediaplayer.setEqualizer(equalizer)
 
+    /**
+     * Switches LibVLC audio output (e.g. to "audiotrack") so Android audio effects bound
+     * to [VLCOptions.audiotrackSessionId] take effect immediately during playback.
+     */
+    @MainThread
+    fun ensureAudioOutput(targetAout: String?) {
+        if (currentAout == targetAout || mediaplayer.isReleased) return
+        currentAout = targetAout
+        val aoutName = targetAout ?: "aaudio"
+        if (mediaplayer.hasMedia() && (isPlaying() || isPaused())) {
+            val wasPlaying = isPlaying()
+            val time = if (seekable) getCurrentTime() else -1L
+            pendingSeekTimeMs = time
+            pendingPauseAfterAoutSwitch = !wasPlaying
+            launch {
+                withContext(Dispatchers.IO) {
+                    if (!mediaplayer.isReleased) {
+                        mediaplayer.stop()
+                        mediaplayer.setAudioOutput(aoutName)
+                        mediaplayer.play()
+                    }
+                }
+            }
+        } else {
+            mediaplayer.setAudioOutput(aoutName)
+        }
+    }
+
     @MainThread
     fun setVideoScale(scale: Float) {
         mediaplayer.scale = scale
@@ -227,9 +261,11 @@ class PlayerController(val context: Context) : IVLCVout.Callback, MediaPlayer.Ev
     }
 
     private fun newMediaPlayer() : MediaPlayer {
+        val aout = VLCOptions.getAout(settings)
+        currentAout = aout
         return MediaPlayer(VLCInstance.getInstance(context)).apply {
             setAudioDigitalOutputEnabled(VLCOptions.isAudioDigitalOutputEnabled(settings))
-            VLCOptions.getAout(settings)?.let { setAudioOutput(it) }
+            aout?.let { setAudioOutput(it) }
             setRenderer(PlaybackService.renderer.value)
             this.vlcVout.addCallback(this@PlayerController)
         }
@@ -327,7 +363,22 @@ class PlayerController(val context: Context) : IVLCVout.Callback, MediaPlayer.Ev
         launch(Dispatchers.Main.immediate) {
             for (event in eventChannel) {
                 when (event.type) {
-                    MediaPlayer.Event.Playing -> playbackState = PlaybackStateCompat.STATE_PLAYING
+                    MediaPlayer.Event.Playing -> {
+                        playbackState = PlaybackStateCompat.STATE_PLAYING
+                        if (pendingSeekTimeMs >= 0L) {
+                            val seekTo = pendingSeekTimeMs
+                            pendingSeekTimeMs = -1L
+                            if (seekTo > 0L && seekable && mediaplayer.hasMedia() && !mediaplayer.isReleased) {
+                                mediaplayer.setTime(seekTo, true)
+                            }
+                        }
+                        if (pendingPauseAfterAoutSwitch) {
+                            pendingPauseAfterAoutSwitch = false
+                            if (mediaplayer.hasMedia() && pausable && !mediaplayer.isReleased) {
+                                mediaplayer.pause()
+                            }
+                        }
+                    }
                     MediaPlayer.Event.Paused -> playbackState = PlaybackStateCompat.STATE_PAUSED
                     MediaPlayer.Event.EncounteredError -> setPlaybackStopped()
                     MediaPlayer.Event.PausableChanged -> pausable = event.pausable

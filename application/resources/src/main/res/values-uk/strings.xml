@@ -151,6 +151,14 @@
     <string name="video">Відео</string>
     <string name="bookmarks">Закладки</string>
     <string name="equalizer">Еквалайзер</string>
+    <string name="audio_compressor">Компресор звуку</string>
+    <string name="enable_audio_compressor">Увімкнути компресор</string>
+    <string name="audio_compressor_summary">Вирівнює гучну музику та ефекти, щоб голоси було краще чути</string>
+    <string name="audio_compressor_strength">Сила вирівнювання</string>
+    <string name="audio_compressor_percent">%d%%</string>
+    <string name="audio_compressor_light">Легко</string>
+    <string name="audio_compressor_strong">Сильно</string>
+    <string name="audio_compressor_unavailable">Компресор звуку не підтримується на цьому пристрої</string>
     <string name="all_albums">Усі альбоми</string>
     <string name="genres">Жанри</string>
     <string name="playlists">Списки відтворення</string>
